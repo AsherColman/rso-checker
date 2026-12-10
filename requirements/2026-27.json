@@ -1,0 +1,61 @@
+{
+  "academic_year": "2026-27",
+  "source": "Required RSO Constitution Clauses, updated June 9, 2026",
+  "requirements": [
+    {
+      "id": "membership",
+      "name": "Required Membership Clause",
+      "required": true,
+      "exact_text": "Only currently registered students, faculty, and staff may be active members in a registered student organization. Only active members may vote or hold office."
+    },
+    {
+      "id": "anti_hazing",
+      "name": "Required Anti-Hazing Clause",
+      "required": true,
+      "exact_text": "We will not haze according to California State Law, Federal Law, and UC Berkeley’s Code of Student Conduct. Hazing activities can cause, or are likely to cause, physical injury, personal degradation, disgrace, humiliation, or endangering behavior resulting in psychological, mental, physical, emotional, and/or academic harm to any student or other person, or the destruction of property. The University of California, Berkeley’s Code of Student Conduct defines hazing as: “any intentional, knowing, or reckless act, activity, or method committed by a person (whether individually or in concert with other persons) against another person or persons, including current, former, or prospective students, regardless of the willingness of such other person or persons to participate, that is committed in the course of a preinitiation, an initiation into, an affiliation with, or the maintenance of membership in, an official or unofficial student organization or other student group that: (i) causes or creates a risk, above the reasonable risk encountered in the course of participation in the institution of higher education or the organization (such as the physical preparation necessary for participation in an athletic team), of physical or psychological injury, including personal degradation or disgrace, and/or (ii) the person knew or should have known was likely to cause serious bodily injury.” Hazing is prohibited per the University of California, Berkeley, the State of California, and Federal law. Learn more on the UC Berkeley Dean of Students Hazing Laws & Policies page."
+    },
+    {
+      "id": "non_discrimination",
+      "name": "Required Non-discrimination Clause",
+      "required": true,
+      "exact_text": "We will not restrict membership based upon race, color, national origin, religion, sex, gender identity, pregnancy (including pregnancy, childbirth, and medical conditions related to pregnancy or childbirth), physical or mental disability, medical condition (cancer related or genetic characteristics), ancestry, marital status, age, sexual orientation, citizenship, or service in the uniformed services (including membership, application for membership, performance of service, application for service, or obligation for service in the uniformed services)."
+    },
+    {
+      "id": "amendments",
+      "name": "Required Amendments Clause",
+      "required": true,
+      "exact_text": "All amendments, additions or deletions to this document must be filed with the OASIS Center at oasis.center@berkeley.edu, or OASIS Center at 312 Eshleman Hall."
+    },
+    {
+      "id": "dissolution",
+      "name": "Required Dissolution Clause",
+      "required": true,
+      "exact_text": "If the organization is ASUC or GA Sponsored, all unspent ASUC funds shall return to the ASUC; all Graduate Assembly funds shall return to the Graduate Assembly. If the organization is defunct for five (5) or more years, any privately obtained funds (including any funds left in miscellaneous accounts) shall be",
+      "options": [
+        {
+          "id": "version_a",
+          "name": "Version A",
+          "exact_text": "donated to the ASUC."
+        },
+        {
+          "id": "version_b",
+          "name": "Version B",
+          "exact_text": "donated to the following nonprofit organization: [Insert your group’s designated non-profit here]. In the event that the designated nonprofit organization no longer exists or has ceased to be a nonprofit, then the unspent funds shall be donated to the ASUC."
+        }
+      ],
+      "note": "Must include common text and exactly one of Version A or B; Version B nonprofit placeholder must be replaced with a real nonprofit. Requires additional semantic checking."
+    },
+    {
+      "id": "asuc_sponsorship",
+      "name": "ASUC Sponsorship Clause",
+      "required_if": "asuc_sponsored_or_seeking_sponsorship",
+      "exact_text": "This organization hereby wishes to seek ASUC sponsorship. This organization adopts and incorporates by reference Schedule A of ASUC Bylaw 2201, and the same as may be amended from time by time, completely and fully as part of this [constitution, charter, articles, etc]. This organization cannot amend this clause unless and until the ASUC has certified that this organization has ceased to be ASUC-sponsored, all ASUC property has been returned to the ASUC, access to all ASUC resources and facilities has been relinquished, and any debts, liabilities, or other responsibilities to the ASUC have been resolved. This organization will continue to be bound by any provisions specified in Schedule A for actions it took while this clause was in effect, even if this clause is amended.",
+      "note": "Schedule A is incorporated by reference; review ASUC requirements separately."
+    }
+  ],
+  "notes": [
+    "Text matching is a pre-screen only, not an approval decision.",
+    "Optional Membership Removal and SVSH clauses are not failures when omitted.",
+    "Dissolution Version B contains an organization-specific placeholder and requires human review."
+  ]
+}

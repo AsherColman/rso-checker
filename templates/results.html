@@ -1,0 +1,160 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Compliance Results | RSO Constitution Checker</title>
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+    <header>
+        <div class="header-content">
+            <h2>RSO Constitution Checker</h2>
+            <span>UC Berkeley | ASUC</span>
+        </div>
+    </header>
+
+    <main>
+        <h1>Constitution Compliance Report</h1>
+        <p class="subtitle">{{ report.academic_year }} Academic Year</p>
+
+        <p>
+            <strong>Document:</strong> {{ filename }}
+        </p>
+
+        <p>
+            <strong>ASUC sponsorship:</strong>
+            {{ "Yes" if asuc_sponsored else "No" }}
+        </p>
+
+        <div class="summary-grid">
+
+            <div class="summary-card pass">
+                <span class="summary-number">
+                    {{ report.summary.passed }}
+                </span>
+                <span>Passed</span>
+            </div>
+
+            <div class="summary-card fail">
+                <span class="summary-number">
+                    {{ report.summary.failed }}
+                </span>
+                <span>Failed</span>
+            </div>
+
+            <div class="summary-card review">
+                <span class="summary-number">
+                    {{ report.summary.needs_review }}
+                </span>
+                <span>Needs Review</span>
+            </div>
+
+            <div class="summary-card na">
+                <span class="summary-number">
+                    {{ report.summary.not_applicable }}
+                </span>
+                <span>Not Applicable</span>
+            </div>
+
+        </div>
+
+        {% if report.summary.all_requirements_satisfied %}
+            <div class="overall-result pass">
+                All checked requirements are satisfied.
+            </div>
+        {% else %}
+            <div class="overall-result review">
+                Corrections or manual review are needed.
+                Review the individual requirements below.
+            </div>
+        {% endif %}
+
+        <h2>Individual Requirements</h2>
+
+        {% for result in report.results %}
+
+            <div class="requirement-card">
+
+                <div class="requirement-heading">
+                    <h3>{{ result.name }}</h3>
+
+                    <span class="status-badge
+                        {% if result.status == 'PASS' %}pass
+                        {% elif result.status == 'FAIL' %}fail
+                        {% elif result.status == 'REVIEW' %}review
+                        {% else %}na
+                        {% endif %}">
+                        {{ result.status }}
+                    </span>
+                </div>
+
+                <p>{{ result.message }}</p>
+
+                {% if result.similarity is not none %}
+                    <p class="similarity">
+                        Text similarity:
+                        {{ "%.1f"|format(result.similarity * 100) }}%
+                    </p>
+                {% endif %}
+
+                {% if result.status in ["FAIL", "REVIEW"] %}
+
+                    {% if result.matched_text %}
+                        <div class="clause-box found-text">
+                            <h4>Detected Wording</h4>
+                            <p>{{ result.matched_text }}</p>
+                        </div>
+                    {% endif %}
+
+                    {% if result.required_text %}
+                        <div class="clause-box required-text">
+                            <h4>Required Wording</h4>
+                            <p>{{ result.required_text }}</p>
+                        </div>
+                    {% endif %}
+
+                    {% if result.options is defined %}
+                        <div class="clause-box required-text">
+                            <h4>Approved Alternatives</h4>
+
+                            {% for option in result.options %}
+                                <p>
+                                    <strong>
+                                        Option {{ loop.index }}:
+                                    </strong>
+                                    {{ option.exact_text }}
+                                </p>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+
+                {% endif %}
+
+            </div>
+
+        {% endfor %}
+
+        <a href="{{ url_for('home') }}" class="button-link">
+            Check Another Constitution
+        </a>
+
+        <div class="disclaimer">
+            <strong>Please note:</strong>
+            This report provides a preliminary compliance check.
+            Results do not constitute official approval of your
+            organization's constitution. Requirements marked REVIEW
+            should be verified manually.
+        </div>
+
+    </main>
+
+    <footer>
+        RSO Constitution Checker | {{ report.academic_year }} Academic Year
+    </footer>
+
+</body>
+</html>

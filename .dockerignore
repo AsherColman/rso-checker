@@ -1,0 +1,15 @@
+__pycache__/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+.git/
+.github/
+.vscode/
+.venv/
+venv/
+.env
+.env.*
+samples/
+tests/
+checker/checker_backup.py
+requirements-dev.txt

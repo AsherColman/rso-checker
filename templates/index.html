@@ -1,0 +1,103 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RSO Constitution Checker</title>
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+    <header>
+        <div class="header-content">
+            <h2>RSO Constitution Checker</h2>
+            <span>UC Berkeley | ASUC</span>
+        </div>
+    </header>
+
+    <main>
+        <h1>Check Your Constitution</h1>
+        <p class="subtitle">2026-27 Academic Year</p>
+
+        <p>
+            Upload your student organization's constitution to check
+            whether it contains UC Berkeley's required constitution
+            clauses.
+        </p>
+
+        {% if error %}
+            <div class="error-message" role="alert">
+                <strong>Unable to process constitution</strong>
+            <p>{{ error }}</p>
+            </div>
+        {% endif %}
+
+        <form action="/" method="POST" enctype="multipart/form-data">
+
+            <div class="form-section">
+                <h3>1. Upload your constitution</h3>
+
+                <label for="constitution">
+                    Select your constitution file:
+                </label>
+
+                <input type="file"
+                       id="constitution"
+                       name="constitution"
+                       accept=".pdf,.docx,.txt"
+                       required>
+
+                <p class="help-text">
+                    Supported file types: PDF, DOCX, and TXT.
+                    Maximum upload size: 10 MB, including form data.
+                    Documents must contain readable text.
+                </p>
+            </div>
+
+            <div class="form-section">
+                <h3>2. ASUC Sponsorship</h3>
+
+                <p>
+                    Is your organization currently ASUC-sponsored
+                    or seeking ASUC sponsorship?
+                </p>
+
+                <label class="radio-option">
+                    <input type="radio"
+                           name="asuc_sponsored"
+                           value="yes"
+                           required>
+                    Yes
+                </label>
+
+                <label class="radio-option">
+                    <input type="radio"
+                           name="asuc_sponsored"
+                           value="no"
+                           required>
+                    No
+                </label>
+            </div>
+
+            <button type="submit">
+                Check Constitution
+            </button>
+
+        </form>
+
+        <div class="disclaimer">
+            <strong>Please note:</strong>
+            This tool provides a preliminary compliance check.
+            Results do not constitute official approval of your
+            organization's constitution.
+        </div>
+    </main>
+
+    <footer>
+        RSO Constitution Checker | 2026-27 Academic Year
+    </footer>
+
+</body>
+</html>
