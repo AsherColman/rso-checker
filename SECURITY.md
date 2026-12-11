@@ -46,6 +46,102 @@ The recommended local container configuration also includes:
 
 Equivalent controls should be configured in the production Kubernetes environment.
 
+## Kubernetes Security
+
+The local Kubernetes deployment implements additional infrastructure-level security controls.
+
+### Namespace Security
+
+The application operates within a dedicated namespace configured to enforce, audit, and warn against violations of the Kubernetes Restricted Pod Security Standard.
+
+### Container Runtime Security
+
+The Kubernetes Deployment configures:
+
+- Non-root execution using UID 999 and GID 999
+- Filesystem group 999
+- Read-only root filesystem
+- Removal of all Linux capabilities
+- Disabled privilege escalation
+- RuntimeDefault seccomp profile
+- Disabled automatic service account token mounting
+
+### Resource Restrictions
+
+Resource allocations are configured per application container:
+
+| Resource | Request | Limit |
+|----------|---------|-------|
+| CPU | 100m | 1 CPU |
+| Memory | 128 MiB | 512 MiB |
+| Ephemeral storage | 64 MiB | 256 MiB |
+
+Dedicated temporary volumes are configured:
+
+| Mount Path | Volume Size Limit | Purpose |
+|------------|-------------------|---------|
+| /tmp | 128 MiB | Temporary document processing |
+| /home/appuser/.gunicorn | 16 MiB | Gunicorn runtime socket |
+
+Both volumes use Kubernetes emptyDir storage and are removed when their associated pod is removed.
+
+These resource limits are preliminary and should be evaluated under realistic workloads before production deployment. Ephemeral storage limits are not guaranteed to act as immediate filesystem quotas.
+
+### Runtime Security Verification
+
+Verification date: December 11, 2026
+
+Both application replicas were independently inspected to confirm:
+
+- Non-root runtime identity
+- Read-only application filesystem enforcement
+- Successful temporary file creation and deletion
+- Successful Gunicorn runtime socket creation
+- Empty Linux capability sets
+- NoNewPrivs enabled
+- Active seccomp filtering
+- Absence of the Kubernetes service account token
+
+All runtime security checks passed on both replicas.
+
+A valid PDF upload returned HTTP 200, and an invalid PDF upload returned HTTP 400 following filesystem hardening.
+
+Both application replicas remained healthy with zero container restarts following these tests.
+
+The remaining manual document regression tests have been deferred.
+
+### Availability and Recovery
+
+The local Kubernetes deployment maintains two application replicas and includes:
+
+- Startup probes
+- Readiness probes
+- Liveness probes
+- Automatic pod replacement
+- Rolling updates
+- Service load balancing
+- Graceful termination configuration
+
+Deployment startup, pod replacement, rolling updates, and Service load balancing were successfully tested in the local environment. Health probes were observed operating successfully.
+
+Continuous HTTP availability was not independently measured during the rolling update. The single-node cluster also does not provide node-level high availability.
+
+### Network Security
+
+The local application uses an internal ClusterIP Service and is accessed through port forwarding bound to localhost.
+
+The local Docker Desktop cluster uses Kindnet:
+
+```text
+kindest/kindnetd:v20260528-9350166c
+```
+
+NetworkPolicy enforcement has not been verified for this networking implementation. No application NetworkPolicies have been applied.
+
+Network isolation is deferred until production infrastructure configuration.
+
+Production deployment should use a networking implementation with verified NetworkPolicy enforcement and restrict unnecessary inbound and outbound traffic.
+
 ## Vulnerability Assessment
 
 Assessment date: December 10, 2026
@@ -94,7 +190,12 @@ Remaining findings should be reviewed against university security requirements b
 - Document parsing libraries and operating system packages may contain undiscovered vulnerabilities.
 - Temporary file cleanup may not complete during abrupt process termination.
 - Automated compliance results do not guarantee official constitution approval.
-- Production ingress, HTTPS, network restrictions, rate limiting, and Kubernetes security settings require separate configuration and validation.
+- Production ingress, HTTPS, network restrictions, and rate limiting require separate configuration and validation.
+- Local Kubernetes security verification does not establish production infrastructure security.
+- NetworkPolicy enforcement has not been verified in the local Kubernetes environment.
+- Multiple application replicas on a single node do not provide node-level high availability.
+- Kubernetes resource limits require additional workload testing.
+- Full post-hardening document regression testing remains pending.
 
 ## Data Handling
 
@@ -125,6 +226,12 @@ Project maintainers should:
 7. Verify production resource limits and security settings.
 8. Update constitution requirements when official policies change.
 9. Document unresolved security findings and mitigation decisions.
+10. Verify Kubernetes security controls after deployment configuration changes.
+11. Validate NetworkPolicy enforcement in the production environment.
+12. Review container resource allocations using realistic workloads.
+13. Scan the exact container images intended for production deployment.
+14. Review continuous integration and deployment workflow permissions.
+15. Complete third-party licensing and distribution requirements before publishing production images.
 
 ## Reporting a Vulnerability
 

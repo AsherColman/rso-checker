@@ -25,6 +25,9 @@ This tool is intended to assist with constitution preparation and review. It doe
 - Document processing and upload restrictions
 - Docker-based deployment
 - Automated testing on Windows and Linux
+- Kubernetes deployment using Kustomize
+- Replicated application deployment with automatic recovery
+- Automated continuous integration using GitHub Actions
 
 ## Compliance Results
 
@@ -48,33 +51,47 @@ Each requirement receives one of four statuses:
 - JSON
 - pytest
 - Docker
+- Kubernetes
+- Kustomize
+- GitHub Actions
+
 
 ## Project Structure
 
 ```text
 rso-checker/
-├── checker/
-│   ├── checker.py
-│   └── document_reader.py
-├── requirements/
-│   └── 2026-27.json
-├── samples/
-├── static/
-│   └── style.css
-├── templates/
-│   ├── index.html
-│   └── results.html
-├── tests/
-│   ├── test_app.py
-│   ├── test_checker.py
-│   ├── test_compliance.py
-│   └── test_document_security.py
-├── app.py
-├── Dockerfile
-├── requirements.txt
-├── requirements-dev.txt
-├── README.md
-└── SECURITY.md
+|-- .github/
+|   `-- workflows/
+|       `-- ci.yml
+|-- checker/
+|   |-- checker.py
+|   `-- document_reader.py
+|-- k8s/
+|   |-- deployment.yaml
+|   |-- kustomization.yaml
+|   |-- namespace.yaml
+|   `-- service.yaml
+|-- requirements/
+|   `-- 2026-27.json
+|-- samples/
+|-- static/
+|   `-- style.css
+|-- templates/
+|   |-- index.html
+|   `-- results.html
+|-- tests/
+|   |-- test_app.py
+|   |-- test_checker.py
+|   |-- test_compliance.py
+|   `-- test_document_security.py
+|-- .dockerignore
+|-- .gitignore
+|-- app.py
+|-- Dockerfile
+|-- requirements.txt
+|-- requirements-dev.txt
+|-- README.md
+`-- SECURITY.md
 ```
 
 ## Local Development
@@ -147,6 +164,170 @@ docker run --rm --name rso-checker \
 Open http://localhost:8080 in your browser.
 
 The production container uses Gunicorn and runs as a non-root user.
+
+## Kubernetes Deployment
+
+The application supports local Kubernetes deployment using Docker Desktop and Kustomize.
+
+### Prerequisites
+
+- Docker Desktop with Kubernetes enabled
+- A local kind-based Kubernetes cluster
+- kubectl
+- A locally built application image
+
+### Build the Application Image
+
+```powershell
+docker build --pull -t rso-checker:local .
+```
+
+### Verify the Kubernetes Cluster
+
+```powershell
+kubectl config current-context
+kubectl get nodes
+```
+
+The local deployment was validated using the Docker Desktop Kubernetes context and a single-node kind cluster.
+
+### Import the Docker Image
+
+For the tested Docker Desktop kind configuration, import the locally built image into the Kubernetes node's container runtime:
+
+```powershell
+cmd.exe /c "docker save rso-checker:local | docker exec -i desktop-control-plane ctr --namespace k8s.io images import -"
+```
+
+Verify that the image is available:
+
+```powershell
+docker exec desktop-control-plane crictl images
+```
+
+This import method is specific to the tested local cluster configuration.
+
+### Validate the Kubernetes Configuration
+
+```powershell
+kubectl apply --dry-run=server -k k8s/
+```
+
+### Deploy the Application
+
+```powershell
+kubectl apply -k k8s/
+```
+
+Wait for the deployment to become ready:
+
+```powershell
+kubectl rollout status deployment/rso-checker -n rso-checker --timeout=120s
+```
+
+### Access the Application
+
+Forward a local port to the Kubernetes Service:
+
+```powershell
+kubectl port-forward --address 127.0.0.1 service/rso-checker 8080:80 -n rso-checker
+```
+
+Open http://127.0.0.1:8080 in your browser.
+
+The Service is internal to the Kubernetes cluster. Port forwarding provides local access without exposing the application publicly.
+
+### Monitor the Deployment
+
+```powershell
+kubectl get deployments -n rso-checker
+kubectl get pods -n rso-checker -o wide
+kubectl get services -n rso-checker
+kubectl get replicasets -n rso-checker
+kubectl get endpointslices -n rso-checker
+```
+
+View application logs:
+
+```powershell
+kubectl logs -n rso-checker -l app=rso-checker --prefix=true --tail=50
+```
+
+### Deployment Configuration
+
+The Kubernetes configuration includes:
+
+- A dedicated application namespace
+- Restricted Pod Security Standards
+- Two application replicas
+- An internal ClusterIP Service
+- Rolling deployment updates
+- Startup, readiness, and liveness probes
+- CPU, memory, and ephemeral storage limits
+- Non-root container execution
+- A read-only root filesystem
+- Restricted Linux capabilities
+- Seccomp runtime filtering
+- Disabled service account token mounting
+- Dedicated temporary storage volumes
+
+### Local Kubernetes Validation
+
+The following capabilities were successfully tested:
+
+- Application deployment and startup
+- Website access through port forwarding
+- Horizontal scaling from one to two replicas
+- Automatic pod replacement following pod deletion
+- Service load balancing across two replicas
+- Rolling updates
+- Runtime security restrictions on both replicas
+- Valid PDF processing after filesystem hardening
+- Invalid PDF rejection after filesystem hardening
+
+A load-balancing test returned 100 successful HTTP responses, with requests distributed across both application replicas.
+
+The local environment uses a single Kubernetes node. Multiple replicas provide pod-level redundancy but do not provide protection against node failure.
+
+NetworkPolicy enforcement, public ingress, HTTPS, and production infrastructure configuration remain pending.
+
+### Remove the Local Deployment
+
+To remove the application and its dedicated namespace:
+
+```powershell
+kubectl delete -k k8s/
+```
+
+This command removes the Kubernetes resources defined by the application configuration.
+
+## Continuous Integration
+
+GitHub Actions provides automated validation of repository changes.
+
+The workflow is defined in:
+
+```text
+.github/workflows/ci.yml
+```
+
+The workflow runs on pushes to the main branch, pull requests targeting the main branch, and manual workflow execution.
+
+The continuous integration pipeline includes:
+
+- Automated Python tests on Windows
+- Automated Python tests on Linux
+- Python dependency compatibility validation
+- Production Docker image builds
+- Container startup and health verification
+- Homepage verification
+- Non-root execution verification
+- Runtime package management tool verification
+- Container log collection and cleanup
+
+The initial workflow completed successfully across all three jobs.
+
+The current pipeline performs continuous integration only. Automated container publishing and continuous deployment have not yet been configured.
 
 ## Automated Testing
 
@@ -235,7 +416,31 @@ See [SECURITY.md](SECURITY.md) for security controls, known limitations, and mai
 
 The application has been developed and tested locally on Windows and Linux.
 
-Production deployment to UC Berkeley infrastructure is pending.
+Completed implementation milestones:
+
+- Constitution compliance checking engine
+- PDF, DOCX, and TXT document processing
+- Flask web application
+- Automated compliance and security testing
+- Hardened Docker production image
+- GitHub repository and continuous integration
+- Local Kubernetes deployment
+- Horizontal scaling and automatic pod recovery
+- Service load balancing
+- Rolling deployment updates
+- Kubernetes runtime security hardening
+
+Remaining deployment milestones:
+
+- Container registry integration
+- Automated container image publishing
+- Continuous deployment configuration
+- Production network isolation
+- Production ingress and HTTPS configuration
+- Final security and licensing review
+- Production deployment
+
+The application currently operates in a local development environment and has not been publicly deployed.
 
 ## License
 
