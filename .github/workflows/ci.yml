@@ -29,12 +29,12 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
 
@@ -55,7 +55,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -72,6 +72,9 @@ jobs:
             --pids-limit=128 \
             --cap-drop=ALL \
             --security-opt=no-new-privileges \
+            --read-only \
+            --tmpfs /tmp:rw,noexec,nosuid,nodev,size=128m,mode=1777 \
+            --tmpfs /home/appuser/.gunicorn:rw,noexec,nosuid,nodev,size=16m,uid=999,gid=999,mode=0700 \
             -p 127.0.0.1:8080:8080 \
             rso-checker:ci
 
@@ -98,23 +101,104 @@ jobs:
             http://127.0.0.1:8080/ \
             | grep -F "Check Your Constitution"
 
-      - name: Verify non-root user
+      - name: Verify application user
         run: |
           docker exec rso-checker-ci id
 
           USER_ID=$(docker exec rso-checker-ci id -u)
+          GROUP_ID=$(docker exec rso-checker-ci id -g)
 
-          if [ "$USER_ID" -eq 0 ]; then
-            echo "Container is running as root."
+          if [ "$USER_ID" -ne 999 ] || [ "$GROUP_ID" -ne 999 ]; then
+            echo "Unexpected container UID or GID."
             exit 1
           fi
 
-          echo "Container is running as a non-root user."
+          echo "Application UID and GID verified: 999:999."
 
       - name: Verify runtime hardening
         run: |
           docker exec rso-checker-ci python -c \
-            "import importlib.util as u; assert all(u.find_spec(m) is None for m in ('pip', 'setuptools', 'ensurepip')); print('Runtime hardening verified.')"
+            "import importlib.util as u; assert all(u.find_spec(m) is None for m in ('pip', 'setuptools', 'ensurepip', 'lxml.isoschematron')); print('Excluded modules verified.')"
+
+          docker exec rso-checker-ci python -c \
+            "from lxml import etree; from docx import Document; print('Required document processing imports verified.')"
+
+          docker exec rso-checker-ci python -c \
+            "import os; assert os.statvfs('/app').f_flag & os.ST_RDONLY; print('Read-only application filesystem verified.')"
+
+          docker exec rso-checker-ci python -c \
+            "from pathlib import Path; p = Path('/tmp/ci-test.txt'); p.write_text('test'); assert p.read_text() == 'test'; p.unlink(); print('Writable temporary storage verified.')"
+
+          docker exec rso-checker-ci python -c \
+            "from pathlib import Path; s = dict(line.split(':', 1) for line in Path('/proc/self/status').read_text().splitlines() if ':' in line); assert all(int(s[k].strip(), 16) == 0 for k in ('CapInh', 'CapPrm', 'CapEff', 'CapBnd', 'CapAmb')); assert s['NoNewPrivs'].strip() == '1'; assert s['Seccomp'].strip() == '2'; print('Process security restrictions verified.')"
+
+      - name: Verify HTTP document uploads
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          RESPONSE_DIR=$(mktemp -d)
+          trap 'rm -rf "$RESPONSE_DIR"' EXIT
+
+          test_upload() {
+            local file="$1"
+            local expected_status="$2"
+            local expected_content="$3"
+            local response_file="$RESPONSE_DIR/response.html"
+            local actual_status
+
+            echo "Testing upload: $file"
+
+            actual_status=$(curl \
+              --silent \
+              --show-error \
+              --max-time 30 \
+              --output "$response_file" \
+              --write-out "%{http_code}" \
+              --form "constitution=@$file" \
+              --form "asuc_sponsored=no" \
+              http://127.0.0.1:8080/)
+
+            if [ "$actual_status" != "$expected_status" ]; then
+              echo "Expected HTTP $expected_status, received HTTP $actual_status."
+              exit 1
+            fi
+
+            if ! grep -Fq "$expected_content" "$response_file"; then
+              echo "Expected response content was not found."
+              exit 1
+            fi
+
+            echo "PASS: $file returned HTTP $actual_status with expected content."
+          }
+
+          test_upload \
+            "samples/sample_rso_constitution.pdf" \
+            "200" \
+            "Constitution Compliance Report"
+
+          test_upload \
+            "samples/test_constitution.txt" \
+            "200" \
+            "Constitution Compliance Report"
+
+          test_upload \
+            "samples/invalid.pdf" \
+            "400" \
+            "Unable to process constitution"
+
+          test_upload \
+            "samples/empty.txt" \
+            "400" \
+            "Unable to process constitution"
+
+          test_upload \
+            "samples/unsupported.csv" \
+            "400" \
+            "Unable to process constitution"
+
+          echo "All five HTTP document upload tests passed."
+
 
       - name: Display container logs
         if: always()
@@ -123,3 +207,116 @@ jobs:
       - name: Clean up container
         if: always()
         run: docker rm -f rso-checker-ci || true
+
+  kubernetes:
+    name: Kubernetes manifest validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify Kubernetes tooling
+        run: |
+          command -v kind
+          command -v kubectl
+
+          kind version
+          kubectl version --client
+
+      - name: Render Kubernetes manifests
+        run: |
+          kubectl kustomize k8s/ > "$RUNNER_TEMP/rso-manifests.yaml"
+
+          test -s "$RUNNER_TEMP/rso-manifests.yaml"
+
+          echo "Kustomize rendering successful."
+
+      - name: Create temporary Kubernetes cluster
+        run: |
+          kind create cluster \
+            --name rso-ci \
+            --wait 120s
+
+          kubectl config use-context kind-rso-ci
+          kubectl cluster-info
+          kubectl get nodes
+
+      - name: Create restricted namespace
+        run: |
+          kubectl --context kind-rso-ci apply -f k8s/namespace.yaml
+
+          kubectl --context kind-rso-ci get namespace rso-checker --show-labels
+
+          POLICY=$(kubectl --context kind-rso-ci get namespace rso-checker \
+            -o jsonpath='{.metadata.labels.pod-security\.kubernetes\.io/enforce}')
+
+          test "$POLICY" = "restricted"
+
+          echo "Restricted namespace policy verified."
+
+      - name: Validate Kubernetes manifests
+        run: |
+          kubectl --context kind-rso-ci apply \
+            --dry-run=server \
+            --validate=strict \
+            --warnings-as-errors \
+            -k k8s/
+
+          echo "Server-side manifest validation successful."
+
+      - name: Validate Pod Security Admission
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          kubectl --context kind-rso-ci create \
+            --dry-run=client \
+            -f k8s/deployment.yaml \
+            -o json > "$RUNNER_TEMP/rso-deployment.json"
+
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          directory = Path(os.environ["RUNNER_TEMP"])
+          deployment = json.loads(
+              (directory / "rso-deployment.json").read_text()
+          )
+
+          template = deployment["spec"]["template"]
+
+          pod = {
+              "apiVersion": "v1",
+              "kind": "Pod",
+              "metadata": {
+                  **template["metadata"],
+                  "name": "rso-security-validation",
+                  "namespace": deployment["metadata"]["namespace"],
+              },
+              "spec": template["spec"],
+          }
+
+          (directory / "rso-validation-pod.json").write_text(
+              json.dumps(pod, indent=2)
+          )
+          PY
+
+          kubectl --context kind-rso-ci create \
+            --dry-run=server \
+            --validate=strict \
+            --warnings-as-errors \
+            -f "$RUNNER_TEMP/rso-validation-pod.json"
+
+          echo "Pod Security Admission validation successful."
+
+      - name: Delete temporary Kubernetes cluster
+        if: always()
+        run: |
+          if command -v kind >/dev/null 2>&1; then
+            kind delete cluster --name rso-ci
+          fi
