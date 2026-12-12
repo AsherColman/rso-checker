@@ -8,7 +8,7 @@ Developed as part of an ASUC Senate committee initiative to simplify the constit
 
 The RSO Constitution Checker allows student organizations to upload their constitutions and receive a detailed compliance report based on UC Berkeley's required constitution clauses.
 
-The application supports the 2026–2027 constitution requirements and accounts for whether an organization is ASUC-sponsored.
+The application supports the 2026-2027 constitution requirements and accounts for whether an organization is ASUC-sponsored.
 
 This tool is intended to assist with constitution preparation and review. It does not replace official university review or approval.
 
@@ -91,7 +91,9 @@ rso-checker/
 |-- requirements.txt
 |-- requirements-dev.txt
 |-- README.md
-`-- SECURITY.md
+|-- SECURITY.md
+|-- THIRD_PARTY_NOTICES.md
+`-- docs/licensing/
 ```
 
 ## Local Development
@@ -157,6 +159,9 @@ docker run --rm --name rso-checker \
   --pids-limit=128 \
   --cap-drop=ALL \
   --security-opt=no-new-privileges \
+  --read-only \
+  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=128m,mode=1777 \
+  --tmpfs /home/appuser/.gunicorn:rw,noexec,nosuid,nodev,size=16m,uid=999,gid=999,mode=0700 \
   -p 127.0.0.1:8080:8080 \
   rso-checker:local
 ```
@@ -325,7 +330,7 @@ The continuous integration pipeline includes:
 - Runtime package management tool verification
 - Container log collection and cleanup
 
-The initial workflow completed successfully across all three jobs.
+The updated workflow completed successfully across all four jobs. It also verifies UID/GID 999:999, read-only application storage, writable temporary storage, Linux process restrictions, and five HTTP upload scenarios. An independent Kubernetes job renders manifests and validates them against a temporary cluster using server-side dry runs and Restricted Pod Security Admission. GitHub Actions references are pinned to full commit SHAs and workflow permissions are read-only.
 
 The current pipeline performs continuous integration only. Automated container publishing and continuous deployment have not yet been configured.
 
@@ -432,16 +437,15 @@ Completed implementation milestones:
 
 Remaining deployment milestones:
 
-- Container registry integration
-- Automated container image publishing
-- Continuous deployment configuration
-- Production network isolation
-- Production ingress and HTTPS configuration
-- Final security and licensing review
-- Production deployment
+- Confirm the hosting environment and obtain deployment approval.
+- Review security findings, licensing obligations and the exact image intended for deployment.
+- Configure appropriate HTTPS, access controls, network restrictions and resource limits.
+- Deploy and verify the application in the approved environment.
+
+Registry integration and automated deployment are optional, depending on the hosting environment.
 
 The application currently operates in a local development environment and has not been publicly deployed.
 
 ## License
 
-Project licensing is pending confirmation by the project maintainers. Third-party dependencies remain subject to their respective licenses.
+Project licensing is pending confirmation by the project maintainers. Third-party dependencies remain subject to their respective licenses. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and the inventories in `docs/licensing/`. Distribution review remains pending.

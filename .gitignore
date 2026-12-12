@@ -41,3 +41,4 @@ samples/*
 !samples/empty.txt
 !samples/invalid.pdf
 !samples/unsupported.csv
+desktop.ini

@@ -34,6 +34,7 @@ The production Docker image includes:
 - Gunicorn as the production web server
 - Container health checks
 - Removal of pip and ensurepip from the runtime filesystem
+- Removal of unused lxml ISO Schematron resources
 - Exclusion of development dependencies and test files
 
 The recommended local container configuration also includes:
@@ -43,6 +44,7 @@ The recommended local container configuration also includes:
 - 128 process limit
 - Dropped Linux capabilities
 - Disabled privilege escalation
+- Read-only root filesystem with dedicated writable temporary mounts
 
 Equivalent controls should be configured in the production Kubernetes environment.
 
@@ -142,6 +144,14 @@ Network isolation is deferred until production infrastructure configuration.
 
 Production deployment should use a networking implementation with verified NetworkPolicy enforcement and restrict unnecessary inbound and outbound traffic.
 
+## Continuous Integration Security
+
+The updated four-job CI workflow passed on Windows and Linux, with 60 tests passed and one expected private-fixture skip on each platform. All five HTTP upload tests passed in the hardened Docker container. Runtime assertions verified UID/GID 999:999, excluded modules, required document processing imports, read-only application storage, writable temporary storage, empty capability sets, NoNewPrivs and active seccomp filtering.
+
+A temporary Kubernetes cluster successfully validated the manifests and Restricted Pod Security Admission using server-side dry runs. This does not constitute a live Kubernetes application deployment test.
+
+Action references are pinned to full commit SHAs and workflow permissions are read-only. Automated vulnerability scanning is deferred; manual scans remain part of maintenance and deployment review.
+
 ## Vulnerability Assessment
 
 Assessment date: December 10, 2026
@@ -158,7 +168,7 @@ The Docker image was evaluated using Docker Scout. Python production dependencie
 | Low | 41 | 27 |
 | Total | 61 | 29 |
 
-Final scanned image identifier: `048b882df19b`
+Hardened image identifier: `048b882df19b`. A subsequent scan of the ISO Schematron cleanup candidate (`3a7599b95652`) on December 11, 2026 reported the same severity totals. These results do not establish the vulnerability status of later CI builds.
 
 The hardening process reduced the reported vulnerability count by approximately 52.5% and high-severity findings by approximately 91.7%.
 
@@ -195,7 +205,7 @@ Remaining findings should be reviewed against university security requirements b
 - NetworkPolicy enforcement has not been verified in the local Kubernetes environment.
 - Multiple application replicas on a single node do not provide node-level high availability.
 - Kubernetes resource limits require additional workload testing.
-- Full post-hardening document regression testing remains pending.
+- Full post-hardening document regression testing in Kubernetes remains pending; Docker HTTP integration tests have passed.
 
 ## Data Handling
 
